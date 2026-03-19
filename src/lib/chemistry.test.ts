@@ -5,7 +5,11 @@ import {
   calculateGlobalComposition,
   combinationCount,
   generateTernaryCombinations,
+  massMapFromAtomicPercent,
+  massMapFromWeightPercent,
+  mergeMassMaps,
   parseFormula,
+  parseFormulaExpression,
   splitCompoundMass,
 } from "./chemistry";
 
@@ -28,6 +32,14 @@ describe("formula parser", () => {
     expect(() => parseFormula("2FeO")).toThrow();
     expect(() => parseFormula("")).toThrow();
   });
+
+  it("parses expression with + and coefficients", () => {
+    const parsed = parseFormulaExpression("2Fe2O3+3FeO");
+    expect(parsed.counts.Fe).toBe(7);
+    expect(parsed.counts.O).toBe(9);
+    expect(parsed.terms).toHaveLength(2);
+    expect(parsed.molarMass).toBeGreaterThan(0);
+  });
 });
 
 describe("compound mass split", () => {
@@ -36,6 +48,54 @@ describe("compound mass split", () => {
     const total = split.rows.reduce((sum, row) => sum + row.mass, 0);
 
     expect(total).toBeCloseTo(100, 8);
+  });
+
+  it("conserves total mass when splitting expression mass", () => {
+    const split = splitCompoundMass("2Fe2O3+3FeO", 123.456);
+    const total = split.rows.reduce((sum, row) => sum + row.mass, 0);
+
+    expect(total).toBeCloseTo(123.456, 8);
+  });
+});
+
+describe("input mode conversion", () => {
+  it("converts wt% to mass map with total mass", () => {
+    const masses = massMapFromWeightPercent(
+      ["Fe", "O", "Si"],
+      { Fe: 58, O: 30, Si: 12 },
+      200,
+    );
+
+    expect(masses.Fe).toBeCloseTo(116, 8);
+    expect(masses.O).toBeCloseTo(60, 8);
+    expect(masses.Si).toBeCloseTo(24, 8);
+  });
+
+  it("converts at% to mass map with total mass", () => {
+    const masses = massMapFromAtomicPercent(
+      ["Fe", "O"],
+      { Fe: 1, O: 2 },
+      100,
+    );
+    const total = masses.Fe + masses.O;
+    const result = calculateGlobalComposition(["Fe", "O"], masses);
+    const feAt = result.rows.find((row) => row.symbol === "Fe")?.atPercent ?? 0;
+    const oAt = result.rows.find((row) => row.symbol === "O")?.atPercent ?? 0;
+
+    expect(total).toBeCloseTo(100, 8);
+    expect(feAt).toBeCloseTo(33.3333, 3);
+    expect(oAt).toBeCloseTo(66.6667, 3);
+  });
+
+  it("merges mass maps by accumulation", () => {
+    const merged = mergeMassMaps(
+      { Fe: 10, O: 5 },
+      { Fe: 2, O: 3, Si: 4 },
+    );
+
+    expect(merged.Fe).toBeCloseTo(12, 8);
+    expect(merged.O).toBeCloseTo(8, 8);
+    expect(merged.Si).toBeCloseTo(4, 8);
   });
 });
 
@@ -79,4 +139,5 @@ describe("ternary matrix", () => {
     }
   });
 });
+
 

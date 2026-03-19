@@ -2,6 +2,8 @@
 import type {
   FormulaBreakdown,
   FormulaComposition,
+  FormulaExpressionComposition,
+  FormulaExpressionTerm,
   GlobalCompositionResult,
   TernaryPoint,
   TernaryTuple,
@@ -91,11 +93,74 @@ export function parseFormula(formulaInput: string): FormulaComposition {
   };
 }
 
+function parseExpressionTerm(rawTerm: string): FormulaExpressionTerm {
+  const source = rawTerm.trim();
+  if (!source) {
+    throw new Error("化学式表达式包含空项，请检查 '+' 两侧内容。");
+  }
+
+  let coefficient = 1;
+  let formulaText = source;
+
+  const coefficientMatch = source.match(/^(\d+)([A-Z].*)$/);
+  if (coefficientMatch) {
+    coefficient = Number.parseInt(coefficientMatch[1], 10);
+    formulaText = coefficientMatch[2];
+  }
+
+  if (!Number.isInteger(coefficient) || coefficient <= 0) {
+    throw new Error(`化学式系数非法: ${source}`);
+  }
+
+  const composition = parseFormula(formulaText);
+  return {
+    source,
+    coefficient,
+    composition,
+  };
+}
+
+export function parseFormulaExpression(
+  expressionInput: string,
+): FormulaExpressionComposition {
+  const normalized = expressionInput.replace(/\s+/g, "").trim();
+  if (!normalized) {
+    throw new Error("化学式不能为空。");
+  }
+
+  const rawTerms = normalized.split("+");
+  if (rawTerms.some((term) => term.trim().length === 0)) {
+    throw new Error("化学式表达式格式错误，请检查 '+' 连接。\n示例: Fe2O3+FeO");
+  }
+
+  const terms = rawTerms.map((term) => parseExpressionTerm(term));
+  const counts: Record<string, number> = {};
+  let molarMass = 0;
+
+  for (const term of terms) {
+    molarMass += term.coefficient * term.composition.molarMass;
+    for (const [symbol, count] of Object.entries(term.composition.counts)) {
+      counts[symbol] = (counts[symbol] ?? 0) + term.coefficient * count;
+    }
+  }
+
+  if (molarMass <= 0) {
+    throw new Error("化学式表达式摩尔质量计算失败。");
+  }
+
+  return {
+    expression: normalized,
+    terms,
+    counts,
+    molarMass,
+  };
+}
+
 export function splitCompoundMass(
   formulaInput: string,
   compoundMass: number,
 ): FormulaBreakdown {
-  const composition = parseFormula(formulaInput);
+  const composition = parseFormulaExpression(formulaInput);
   const safeMass = clampMass(compoundMass);
 
   if (safeMass <= 0) {
@@ -126,6 +191,108 @@ export function splitCompoundMass(
     compoundMoles,
     rows,
   };
+}
+
+function getValidatedSymbols(selectedSymbols: string[]): string[] {
+  const deduped = Array.from(new Set(selectedSymbols)).filter(
+    (symbol) => !!ELEMENTS[symbol],
+  );
+
+  if (deduped.length === 0) {
+    throw new Error("请先选择至少一个有效元素。\n");
+  }
+
+  return deduped;
+}
+
+function assertTotalMass(totalMass: number): number {
+  const safe = clampMass(totalMass);
+  if (safe <= 0) {
+    throw new Error("总质量必须大于 0 g。\n");
+  }
+  return safe;
+}
+
+export function massMapFromWeightPercent(
+  selectedSymbols: string[],
+  wtPercentBySymbol: Record<string, number>,
+  totalMass: number,
+): Record<string, number> {
+  const symbols = getValidatedSymbols(selectedSymbols);
+  const safeTotalMass = assertTotalMass(totalMass);
+
+  const values = symbols.map((symbol) => {
+    const raw = wtPercentBySymbol[symbol];
+    if (!Number.isFinite(raw) || raw < 0) {
+      throw new Error(`元素 ${symbol} 的 wt% 输入非法。`);
+    }
+    return raw;
+  });
+
+  const sum = values.reduce((acc, value) => acc + value, 0);
+  if (sum <= 0) {
+    throw new Error("wt% 总和必须大于 0。\n");
+  }
+
+  const result: Record<string, number> = {};
+  symbols.forEach((symbol, index) => {
+    result[symbol] = safeTotalMass * (values[index] / sum);
+  });
+  return result;
+}
+
+export function massMapFromAtomicPercent(
+  selectedSymbols: string[],
+  atPercentBySymbol: Record<string, number>,
+  totalMass: number,
+): Record<string, number> {
+  const symbols = getValidatedSymbols(selectedSymbols);
+  const safeTotalMass = assertTotalMass(totalMass);
+
+  const atValues = symbols.map((symbol) => {
+    const raw = atPercentBySymbol[symbol];
+    if (!Number.isFinite(raw) || raw < 0) {
+      throw new Error(`元素 ${symbol} 的 at% 输入非法。`);
+    }
+    return raw;
+  });
+
+  const atSum = atValues.reduce((acc, value) => acc + value, 0);
+  if (atSum <= 0) {
+    throw new Error("at% 总和必须大于 0。\n");
+  }
+
+  const normalizedFractions = atValues.map((value) => value / atSum);
+  const weightedAtomicMass = normalizedFractions.reduce(
+    (acc, fraction, index) =>
+      acc + fraction * ELEMENTS[symbols[index]].atomicWeight,
+    0,
+  );
+
+  if (weightedAtomicMass <= 0) {
+    throw new Error("at% 输入无法换算为有效质量。\n");
+  }
+
+  const result: Record<string, number> = {};
+  symbols.forEach((symbol, index) => {
+    const atomicWeight = ELEMENTS[symbol].atomicWeight;
+    result[symbol] =
+      safeTotalMass * ((normalizedFractions[index] * atomicWeight) / weightedAtomicMass);
+  });
+
+  return result;
+}
+
+export function mergeMassMaps(
+  baseMassMap: Record<string, number>,
+  incomingMassMap: Record<string, number>,
+): Record<string, number> {
+  const next: Record<string, number> = { ...baseMassMap };
+  for (const [symbol, value] of Object.entries(incomingMassMap)) {
+    const previous = clampMass(next[symbol] ?? 0);
+    next[symbol] = previous + clampMass(value);
+  }
+  return next;
 }
 
 export function buildMassMapFromBreakdown(
@@ -245,4 +412,5 @@ export function buildTernaryPoints(
     };
   });
 }
+
 
