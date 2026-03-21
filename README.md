@@ -24,8 +24,6 @@ Section View 是一个纯前端地质化学元素配比计算与三元相图可视化 Web App。
 - 支持样本数据快照保存与历史对比
 - 导出 PNG/SVG 高质量图像
 
-## 功能详情
-
 ## 技术栈
 
 - React + Vite + TypeScript
