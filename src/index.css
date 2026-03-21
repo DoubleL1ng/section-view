@@ -5,7 +5,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: "Space Grotesk", "Rajdhani", "Segoe UI", sans-serif;
   line-height: 1.45;
   font-weight: 400;
@@ -18,11 +18,11 @@
 body {
   margin: 0;
   min-height: 100vh;
-  color: #dcfbff;
+  color: #1f2937;
   background:
-    radial-gradient(70% 85% at 100% 0%, rgba(30, 196, 185, 0.2), transparent 62%),
-    radial-gradient(80% 90% at 0% 100%, rgba(20, 120, 170, 0.18), transparent 55%),
-    linear-gradient(165deg, #03080e 0%, #051320 45%, #02080f 100%);
+    radial-gradient(70% 85% at 100% 0%, rgba(180, 180, 180, 0.12), transparent 62%),
+    radial-gradient(80% 90% at 0% 100%, rgba(200, 200, 200, 0.1), transparent 55%),
+    linear-gradient(165deg, #fafafa 0%, #f5f5f5 45%, #efefef 100%);
 }
 
 #root {
@@ -40,10 +40,10 @@ body {
 
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(130, 223, 213, 0.35);
+  background: rgba(120, 120, 120, 0.35);
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(4, 14, 23, 0.8);
+  background: rgba(220, 220, 220, 0.6);
 }
 

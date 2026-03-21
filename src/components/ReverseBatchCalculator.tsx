@@ -998,15 +998,15 @@ export default function ReverseBatchCalculator({
   }, [solveResult]);
 
   return (
-    <section className="rounded-2xl border border-cyan-300/25 bg-[#06131f]/90 p-4 md:p-5">
-      <h2 className="text-lg font-medium text-cyan-50">逆向配料计算器</h2>
-      <p className="mt-1 text-sm text-cyan-100/80">
+    <section className="rounded-2xl border border-neutral-300 bg-gray-50 p-4 md:p-5">
+      <h2 className="text-lg font-medium text-neutral-900">逆向配料计算器</h2>
+      <p className="mt-1 text-sm text-neutral-700">
         输入入口统一在本组件中：先建立元素体系，再按原料清单和锚点质量反推化合物称量质量。
       </p>
 
-      <article className="mt-4 rounded-xl border border-cyan-300/20 bg-[#071a29]/85 p-3">
+      <article className="mt-4 rounded-xl border border-neutral-300 bg-gray-50 p-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-cyan-50">第一步：元素体系输入（统一入口）</h3>
+          <h3 className="text-sm font-semibold text-neutral-900">第一步：元素体系输入（统一入口）</h3>
           <button
             type="button"
             onClick={clearCompositionInputs}
@@ -1016,12 +1016,12 @@ export default function ReverseBatchCalculator({
           </button>
         </div>
 
-        <p className="mt-2 text-xs text-cyan-100/75">
+        <p className="mt-2 text-xs text-neutral-700">
           支持质量/wt/at 三模式输入；wt/at 映射按内部 100 g 进行换算，真实总质量在第四步求解后给出。
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-300/20 bg-[#05131f] px-3 py-2">
-          <p className="text-xs text-cyan-100/80">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-300 bg-gray-100 px-3 py-2">
+          <p className="text-xs text-neutral-700">
             附带元素仅用于原料质量贡献；开启后将从逆向约束、化学式预测和三元相图中排除。
           </p>
           <button
@@ -1030,7 +1030,7 @@ export default function ReverseBatchCalculator({
             className={`rounded-md border px-3 py-1.5 text-xs transition ${
               attachedEnabled
                 ? "border-emerald-300/50 bg-emerald-900/25 text-emerald-100"
-                : "border-cyan-300/30 bg-[#04111a] text-cyan-100/80 hover:border-cyan-300/60"
+                : "border-neutral-300 bg-gray-50 text-neutral-700 hover:border-neutral-500"
             }`}
           >
             {attachedEnabled ? "附带元素：已启用" : "附带元素：已关闭"}
@@ -1044,19 +1044,19 @@ export default function ReverseBatchCalculator({
           </p>
         )}
 
-        <div className="mt-3 rounded-xl border border-cyan-300/20 bg-[#081a27]/80 p-3">
-          <label className="text-xs uppercase tracking-[0.2em] text-cyan-100/70">
+        <div className="mt-3 rounded-xl border border-neutral-300 bg-gray-100 p-3">
+          <label className="text-xs uppercase tracking-[0.2em] text-neutral-600">
             搜索元素（符号或名称）
           </label>
           <input
             value={searchKeyword}
             onChange={(event) => setSearchKeyword(event.target.value)}
-            className="mt-2 w-full rounded-lg border border-cyan-300/25 bg-[#04101a] px-3 py-2 text-sm text-cyan-50 outline-none transition focus:border-cyan-300/70"
+            className="mt-2 w-full rounded-lg border border-neutral-300 bg-gray-50 px-3 py-2 text-sm text-neutral-900 outline-none transition focus:border-neutral-500"
             placeholder="例如 Fe, Oxygen, Si"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             {activeSymbols.length === 0 ? (
-              <span className="rounded bg-cyan-950/70 px-2 py-1 text-xs text-cyan-200/70">
+              <span className="rounded bg-gray-200 px-2 py-1 text-xs text-neutral-600">
                 当前未选元素
               </span>
             ) : (
@@ -1066,7 +1066,7 @@ export default function ReverseBatchCalculator({
                 return (
                   <span
                     key={symbol}
-                    className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-neutral-200 px-2 py-1 text-xs text-neutral-900"
                   >
                     <span>{symbol}</span>
                     {attachedEnabled && (
@@ -1076,7 +1076,7 @@ export default function ReverseBatchCalculator({
                         className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
                           isAttached
                             ? "border-emerald-300/50 bg-emerald-900/30 text-emerald-100"
-                            : "border-cyan-300/35 bg-[#04111a] text-cyan-100/80 hover:border-cyan-200/60"
+                            : "border-neutral-300 bg-gray-50 text-neutral-700 hover:border-neutral-400"
                         }`}
                         title={isAttached ? "取消附带标记" : "标记为附带元素"}
                       >
@@ -1086,7 +1086,7 @@ export default function ReverseBatchCalculator({
                     <button
                       type="button"
                       onClick={() => toggleElement(symbol)}
-                      className="rounded-full border border-cyan-300/35 px-1.5 py-0.5 text-[11px] text-cyan-100/90 transition hover:border-cyan-200/70"
+                      className="rounded-full border border-neutral-300 px-1.5 py-0.5 text-[11px] text-neutral-700 transition hover:border-neutral-400"
                       title="移除元素"
                     >
                       ×
@@ -1098,7 +1098,7 @@ export default function ReverseBatchCalculator({
           </div>
         </div>
 
-        <div className="mt-3 max-h-[260px] overflow-auto rounded-xl border border-cyan-300/20 bg-[#05111b]/85 p-3">
+        <div className="mt-3 max-h-[260px] overflow-auto rounded-xl border border-neutral-300 bg-gray-100 p-3">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {filteredElements.map((element) => {
               const checked = selectedSet.has(element.symbol);
@@ -1106,7 +1106,7 @@ export default function ReverseBatchCalculator({
               return (
                 <label
                   key={element.symbol}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-cyan-300/15 bg-cyan-950/30 px-2 py-2 text-sm text-cyan-50 hover:border-cyan-300/40"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-300 bg-gray-100 px-2 py-2 text-sm text-neutral-900 hover:border-neutral-400"
                 >
                   <input
                     type="checkbox"
@@ -1115,7 +1115,7 @@ export default function ReverseBatchCalculator({
                     className="h-4 w-4 accent-cyan-400"
                   />
                   <span className="font-semibold">{element.symbol}</span>
-                  <span className="truncate text-xs text-cyan-100/70">{element.name}</span>
+                  <span className="truncate text-xs text-neutral-600">{element.name}</span>
                   {attachedEnabled && checked && isAttached && (
                     <span className="ml-auto rounded border border-emerald-300/40 bg-emerald-900/25 px-1.5 py-0.5 text-[10px] text-emerald-100">
                       附带
@@ -1127,7 +1127,7 @@ export default function ReverseBatchCalculator({
           </div>
         </div>
 
-        <div className="mt-3 rounded-xl border border-cyan-300/20 bg-[#081723]/75 p-3">
+        <div className="mt-3 rounded-xl border border-neutral-300 bg-gray-100 p-3">
           <div className="flex flex-wrap gap-2">
             {(["mass", "wt", "at"] as CompositionInputMode[]).map((mode) => (
               <button
@@ -1172,8 +1172,8 @@ export default function ReverseBatchCalculator({
                 }}
                 className={`rounded-md border px-3 py-1.5 text-xs transition ${
                   inputMode === mode
-                    ? "border-cyan-200/70 bg-cyan-500/20 text-cyan-50"
-                    : "border-cyan-300/25 bg-[#04111a] text-cyan-200/70 hover:border-cyan-300/60"
+                    ? "border-neutral-400 bg-neutral-300 text-neutral-900"
+                    : "border-neutral-300 bg-gray-50 text-neutral-600 hover:border-neutral-500"
                 }`}
               >
                 {mode === "mass" ? "质量" : mode === "wt" ? "wt%" : "at%"}
@@ -1181,10 +1181,10 @@ export default function ReverseBatchCalculator({
             ))}
           </div>
 
-          <p className="mt-3 text-sm font-medium text-cyan-50">{INPUT_MODE_LABEL[inputMode]}</p>
+          <p className="mt-3 text-sm font-medium text-neutral-900">{INPUT_MODE_LABEL[inputMode]}</p>
 
           {modeInputSymbols.length === 0 ? (
-            <p className="mt-2 text-sm text-cyan-100/70">
+            <p className="mt-2 text-sm text-neutral-600">
               {activeSymbols.length === 0
                 ? "请先在上方选择元素。"
                 : "当前元素均标记为附带元素，已隐藏输入框。"}
@@ -1194,10 +1194,10 @@ export default function ReverseBatchCalculator({
               {modeInputSymbols.map((symbol) => (
                 <label
                   key={symbol}
-                  className="rounded-lg border border-cyan-300/20 bg-[#030c14] p-2"
+                  className="rounded-lg border border-neutral-300 bg-gray-50 p-2"
                 >
-                  <div className="flex items-baseline justify-between text-xs text-cyan-100/70">
-                    <span className="font-semibold text-cyan-50">
+                  <div className="flex items-baseline justify-between text-xs text-neutral-600">
+                    <span className="font-semibold text-neutral-900">
                       {symbol}
                     </span>
                     <span>{formatNumber(ELEMENTS[symbol].atomicWeight)} u</span>
@@ -1216,7 +1216,7 @@ export default function ReverseBatchCalculator({
                         ? handleMassInput(symbol, event.target.value)
                         : handleModeInput(symbol, event.target.value)
                     }
-                    className="mt-1 w-full rounded-md border border-cyan-300/25 bg-[#071522] px-2 py-1.5 text-sm text-cyan-50 outline-none focus:border-cyan-300/70"
+                    className="mt-1 w-full rounded-md border border-neutral-300 bg-gray-50 px-2 py-1.5 text-sm text-neutral-900 outline-none focus:border-neutral-500"
                   />
                 </label>
               ))}
@@ -1227,14 +1227,14 @@ export default function ReverseBatchCalculator({
             <button
               type="button"
               onClick={applyModeInputToMass}
-              className="mt-3 w-full rounded-lg border border-cyan-300/45 bg-cyan-500/10 px-3 py-2 text-sm font-medium text-cyan-50 transition hover:bg-cyan-500/20"
+              className="mt-3 w-full rounded-lg border border-neutral-400 bg-neutral-200 px-3 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-300"
             >
               应用 {inputMode}% 输入到质量体系
             </button>
           )}
 
           {inputMode === "mass" && modeMassHint && (
-            <p className="mt-3 rounded-md border border-cyan-300/25 bg-[#04131f] px-3 py-2 text-xs text-cyan-100/85">
+            <p className="mt-3 rounded-md border border-neutral-300 bg-gray-100 px-3 py-2 text-xs text-neutral-700">
               {modeMassHint}
             </p>
           )}
@@ -1249,9 +1249,9 @@ export default function ReverseBatchCalculator({
       </article>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <article className="rounded-xl border border-cyan-300/20 bg-[#071a29]/85 p-3">
+        <article className="rounded-xl border border-neutral-300 bg-gray-50 p-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-cyan-50">第二步：配置原料清单</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">第二步：配置原料清单</h3>
             <button
               type="button"
               onClick={clearIngredientDrafts}
@@ -1261,12 +1261,12 @@ export default function ReverseBatchCalculator({
             </button>
           </div>
 
-          <p className="mt-2 text-xs text-cyan-100/75">
+          <p className="mt-2 text-xs text-neutral-700">
             原料数量支持 {MIN_INGREDIENT_COUNT}-{MAX_INGREDIENT_COUNT} 种。
           </p>
 
           {ingredientDrafts.length === 0 && (
-            <p className="mt-2 text-xs text-cyan-100/70">暂无原料，请先添加。</p>
+            <p className="mt-2 text-xs text-neutral-600">暂无原料，请先添加。</p>
           )}
 
           <div className="mt-2 space-y-2">
@@ -1275,7 +1275,7 @@ export default function ReverseBatchCalculator({
               return (
                 <div
                   key={row.id}
-                  className="rounded-lg border border-cyan-300/20 bg-[#03101a] p-2"
+                  className="rounded-lg border border-neutral-300 bg-gray-50 p-2"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -1284,7 +1284,7 @@ export default function ReverseBatchCalculator({
                         updateIngredientFormula(row.id, event.target.value)
                       }
                       placeholder="例如 Fe2O3、SiO2、CaCO3"
-                      className="w-full rounded-md border border-cyan-300/25 bg-[#071522] px-2 py-1.5 text-sm text-cyan-50 outline-none focus:border-cyan-300/70"
+                      className="w-full rounded-md border border-neutral-300 bg-gray-50 px-2 py-1.5 text-sm text-neutral-900 outline-none focus:border-neutral-500"
                     />
                     <button
                       type="button"
@@ -1311,23 +1311,23 @@ export default function ReverseBatchCalculator({
               type="button"
               onClick={addIngredient}
               disabled={ingredientDrafts.length >= MAX_INGREDIENT_COUNT}
-              className="rounded-md border border-cyan-300/35 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-50 transition hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md border border-neutral-300 bg-neutral-200 px-3 py-1.5 text-xs text-neutral-900 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
               + 添加原料
             </button>
             <button
               type="button"
               onClick={fillPureElementIngredients}
-              className="rounded-md border border-cyan-300/25 bg-[#04131f] px-3 py-1.5 text-xs text-cyan-100 transition hover:border-cyan-300/60"
+              className="rounded-md border border-neutral-300 bg-gray-100 px-3 py-1.5 text-xs text-neutral-700 transition hover:border-neutral-500"
             >
               按当前元素填充纯元素原料
             </button>
           </div>
         </article>
 
-        <article className="rounded-xl border border-cyan-300/20 bg-[#071a29]/85 p-3">
+        <article className="rounded-xl border border-neutral-300 bg-gray-50 p-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-cyan-50">第三步：设定基准锚点</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">第三步：设定基准锚点</h3>
             <button
               type="button"
               onClick={clearAnchorInputs}
@@ -1337,12 +1337,12 @@ export default function ReverseBatchCalculator({
             </button>
           </div>
 
-          <p className="mt-2 text-xs text-cyan-100/75">
+          <p className="mt-2 text-xs text-neutral-700">
             锚点可选纯元素或复合原料；系统会自动寻找由锚点独占的参考元素来反推总质量。
           </p>
 
           <div className="mt-2">
-            <label className="text-xs text-cyan-100/70">选择锚点原料</label>
+            <label className="text-xs text-neutral-600">选择锚点原料</label>
             <select
               value={anchorIngredientId}
               onChange={(event) => {
@@ -1350,7 +1350,7 @@ export default function ReverseBatchCalculator({
                 setSolveResult(null);
               }}
               disabled={ingredientDrafts.length === 0}
-              className="mt-1 w-full rounded-md border border-cyan-300/25 bg-[#071522] px-2 py-1.5 text-sm text-cyan-50 outline-none focus:border-cyan-300/70"
+              className="mt-1 w-full rounded-md border border-neutral-300 bg-gray-50 px-2 py-1.5 text-sm text-neutral-900 outline-none focus:border-neutral-500"
             >
               {ingredientDrafts.length === 0 ? (
                 <option value="">请先添加原料</option>
@@ -1365,7 +1365,7 @@ export default function ReverseBatchCalculator({
           </div>
 
           <div className="mt-3">
-            <label className="text-xs text-cyan-100/70">锚点实际称量质量 (g)</label>
+            <label className="text-xs text-neutral-600">锚点实际称量质量 (g)</label>
             <input
               type="number"
               min="0"
@@ -1375,15 +1375,15 @@ export default function ReverseBatchCalculator({
                 setAnchorMassInput(event.target.value);
                 setSolveResult(null);
               }}
-              className="mt-1 w-full rounded-md border border-cyan-300/25 bg-[#071522] px-2 py-1.5 text-sm text-cyan-50 outline-none focus:border-cyan-300/70"
+              className="mt-1 w-full rounded-md border border-neutral-300 bg-gray-50 px-2 py-1.5 text-sm text-neutral-900 outline-none focus:border-neutral-500"
             />
           </div>
         </article>
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <article className="rounded-xl border border-cyan-300/20 bg-[#071a29]/85 p-3 xl:col-span-2">
-          <h3 className="text-sm font-semibold text-cyan-50">第四步：计算与结果展示</h3>
+        <article className="rounded-xl border border-neutral-300 bg-gray-50 p-3 xl:col-span-2">
+          <h3 className="text-sm font-semibold text-neutral-900">第四步：计算与结果展示</h3>
           {attachedEnabled && effectiveAttachedSymbols.length > 0 && (
             <p className="mt-2 rounded-md border border-emerald-300/35 bg-emerald-900/20 px-3 py-2 text-xs text-emerald-100/90">
               本次逆向约束元素：{solverSymbols.join(", ") || "无"}；附带元素：
@@ -1394,7 +1394,7 @@ export default function ReverseBatchCalculator({
             type="button"
             onClick={handleSolve}
             disabled={!canSolve}
-            className="mt-2 w-full rounded-lg border border-cyan-300/45 bg-cyan-500/10 px-3 py-2 text-sm font-medium text-cyan-50 transition hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:border-cyan-500/20 disabled:bg-[#0a1a24] disabled:text-cyan-200/40"
+            className="mt-2 w-full rounded-lg border border-neutral-400 bg-neutral-200 px-3 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-300 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-gray-200 disabled:text-neutral-500"
           >
             计算其余原料称量质量
           </button>
@@ -1436,10 +1436,10 @@ export default function ReverseBatchCalculator({
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-md border border-cyan-300/20">
-                <table className="min-w-full text-left text-xs text-cyan-100 md:text-sm">
+              <div className="overflow-x-auto rounded-md border border-neutral-300">
+                <table className="min-w-full text-left text-xs text-neutral-700 md:text-sm">
                   <thead>
-                    <tr className="border-b border-cyan-300/15 text-cyan-200/90">
+                    <tr className="border-b border-neutral-300 text-neutral-800">
                       <th className="px-2 py-1">原料</th>
                       <th className="px-2 py-1">称量质量 (g)</th>
                       <th className="px-2 py-1">占总原料质量</th>
@@ -1452,7 +1452,7 @@ export default function ReverseBatchCalculator({
                         solvedTotalMass > 0 ? (100 * mass) / solvedTotalMass : 0;
 
                       return (
-                        <tr key={item.id} className="border-t border-cyan-300/10">
+                        <tr key={item.id} className="border-t border-neutral-200">
                           <td className="px-2 py-1">
                             {ingredientFormulaById[item.id] || item.formula || item.id}
                           </td>
@@ -1471,4 +1471,7 @@ export default function ReverseBatchCalculator({
     </section>
   );
 }
+
+
+
 
