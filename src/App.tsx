@@ -1,18 +1,23 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import CalculatorPage from "./pages/CalculatorPage";
+import EpmaDataPage from "./pages/EpmaDataPage";
 import TernaryPlotPage from "./pages/TernaryPlotPage";
 
-type PageKey = "calculator" | "ternary";
+type PageKey = "calculator" | "ternary" | "epma";
 
 const PAGE_LABELS: Record<PageKey, string> = {
   calculator: "逆向配料计算器",
   ternary: "三元相图工作台",
+  epma: "EPMA清洗筛选",
 };
 
 function readPageFromHash(hash: string): PageKey {
   const value = hash.replace(/^#/, "").trim().toLowerCase();
   if (value === "ternary") {
     return "ternary";
+  }
+  if (value === "epma") {
+    return "epma";
   }
   return "calculator";
 }
@@ -46,6 +51,9 @@ export default function App() {
     if (page === "ternary") {
       return <TernaryPlotPage />;
     }
+    if (page === "epma") {
+      return <EpmaDataPage />;
+    }
     return <CalculatorPage />;
   }, [page]);
 
@@ -54,7 +62,7 @@ export default function App() {
       <div className="mx-auto w-full max-w-[1600px] px-4 pt-5 md:px-6 lg:px-8">
         <nav className="sticky top-4 z-40 rounded-2xl border border-neutral-300 bg-white/90 p-2 backdrop-blur">
           <div className="flex flex-wrap items-center gap-2">
-            {(["calculator", "ternary"] as PageKey[]).map((item) => (
+            {(["calculator", "ternary", "epma"] as PageKey[]).map((item) => (
               <button
                 key={item}
                 type="button"

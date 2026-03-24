@@ -7,7 +7,7 @@ import type { TernaryNormalizationMode, TernaryPoint } from "../types/chemistry"
 export interface TernaryChartSample {
   id: string;
   label: string;
-  source: "current" | "history";
+  sourceFile: string;
   atPercent: [number, number, number];
   wtPercent: [number, number, number];
   hasAtCoordinate: boolean;
@@ -64,6 +64,7 @@ interface TernaryChartCardProps {
   point: TernaryPoint;
   normalizationMode: TernaryNormalizationMode;
   samples: TernaryChartSample[];
+  sourceFileColorMap?: Record<string, string>;
   tieLines?: TernaryTieLine[];
   regions?: TernaryRegion[];
   conditionText?: string;
@@ -75,10 +76,97 @@ function buildExportFileName(chartTitle: string, format: "png" | "svg"): string 
   return `${safeTitle || "ternary"}-${Date.now()}.${format}`;
 }
 
+function hashString(value: string): number {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash << 5) - hash + value.charCodeAt(index);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+const SAMPLE_COLORS = [
+  "#1f77b4",
+  "#d62728",
+  "#2ca02c",
+  "#ff7f0e",
+  "#17becf",
+  "#8c564b",
+  "#e377c2",
+  "#7f7f7f",
+  "#bcbd22",
+  "#9467bd",
+  "#393b79",
+  "#637939",
+  "#8c6d31",
+  "#843c39",
+  "#7b4173",
+  "#3182bd",
+  "#31a354",
+  "#756bb1",
+  "#636363",
+];
+
+const SAMPLE_SYMBOLS = [
+  "circle",
+  "square",
+  "diamond",
+  "triangle-up",
+  "triangle-down",
+  "triangle-left",
+  "triangle-right",
+  "star",
+  "hexagram",
+  "star-triangle-up",
+  "star-triangle-down",
+  "star-square",
+  "star-diamond",
+  "cross",
+  "x",
+  "pentagon",
+  "hexagon",
+  "hexagon2",
+  "octagon",
+  "hourglass",
+  "bowtie",
+  "circle-open",
+  "square-open",
+  "diamond-open",
+  "triangle-up-open",
+  "triangle-down-open",
+  "triangle-left-open",
+  "triangle-right-open",
+];
+
+function normalizeSourceFileKey(sourceFile: string): string {
+  const trimmed = sourceFile.trim();
+  if (!trimmed) {
+    return "imported sample";
+  }
+  return trimmed.toLowerCase();
+}
+
+function fallbackColorForSourceFile(sourceFile: string): string {
+  const key = normalizeSourceFileKey(sourceFile);
+  const index = hashString(key);
+
+  if (index < SAMPLE_COLORS.length * 100) {
+    return SAMPLE_COLORS[index % SAMPLE_COLORS.length];
+  }
+
+  const hue = index % 360;
+  return `hsl(${hue}, 62%, 46%)`;
+}
+
+function symbolBySampleIndex(index: number): string {
+  return SAMPLE_SYMBOLS[index % SAMPLE_SYMBOLS.length];
+}
+
 export default function TernaryChartCard({
   point,
   normalizationMode,
   samples,
+  sourceFileColorMap = {},
   tieLines = [],
   regions = [],
   conditionText,
@@ -100,6 +188,66 @@ export default function TernaryChartCard({
   );
 
   const hasValidCoordinate = visibleSamples.length > 0;
+
+  const sampleSymbolMap = useMemo(() => {
+    const sorted = [...visibleSamples].sort((a, b) => {
+      const keyA = `${a.sourceFile}\u0000${a.label}\u0000${a.id}`;
+      const keyB = `${b.sourceFile}\u0000${b.label}\u0000${b.id}`;
+      return keyA.localeCompare(keyB);
+    });
+
+    const map: Record<string, string> = {};
+    sorted.forEach((sample, index) => {
+      map[sample.id] = symbolBySampleIndex(index);
+    });
+
+    return map;
+  }, [visibleSamples]);
+
+  const expandedLegendGroups = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        sourceFileLabel: string;
+        color: string;
+        samples: Array<{
+          id: string;
+          label: string;
+          symbol: string;
+        }>;
+      }
+    >();
+
+    for (const sample of visibleSamples) {
+      const sourceFileLabel = sample.sourceFile.trim() || "Imported Sample";
+      const sourceFileKey = normalizeSourceFileKey(sourceFileLabel);
+      const markerColor = sourceFileColorMap[sourceFileKey] ?? fallbackColorForSourceFile(sourceFileLabel);
+      const markerSymbol = sampleSymbolMap[sample.id] ?? "circle";
+
+      if (!grouped.has(sourceFileKey)) {
+        grouped.set(sourceFileKey, {
+          sourceFileLabel,
+          color: markerColor,
+          samples: [],
+        });
+      }
+
+      const row = grouped.get(sourceFileKey);
+      if (!row) {
+        continue;
+      }
+
+      row.samples.push({
+        id: sample.id,
+        label: sample.label,
+        symbol: markerSymbol,
+      });
+    }
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      a.sourceFileLabel.localeCompare(b.sourceFileLabel),
+    );
+  }, [sampleSymbolMap, sourceFileColorMap, visibleSamples]);
 
   const data = useMemo(() => {
     const traces: Data[] = [];
@@ -159,32 +307,28 @@ export default function TernaryChartCard({
     }
 
     for (const sample of visibleSamples) {
-      const legendKey = `point-${sample.source}`;
+      const sourceFile = sample.sourceFile || "Imported Sample";
+      const sourceFileKey = normalizeSourceFileKey(sourceFile);
+      const legendKey = `source-${sourceFileKey}`;
       const showlegend = !shownLegend.has(legendKey);
-      const sourceLabel = sample.source === "current" ? "当前" : "历史";
       shownLegend.add(legendKey);
+      const markerColor = sourceFileColorMap[sourceFileKey] ?? fallbackColorForSourceFile(sourceFile);
+      const markerSymbol = sampleSymbolMap[sample.id] ?? "circle";
 
       traces.push({
         type: "scatterternary",
-        mode: "markers+text",
-        name: sample.source === "current" ? "点：当前" : "点：历史",
+        mode: "markers",
+        name: `文件：${sourceFile.trim() || "Imported Sample"}`,
         legendgroup: legendKey,
         showlegend,
         a: [normalizationMode === "at" ? sample.atPercent[0] : sample.wtPercent[0]],
         b: [normalizationMode === "at" ? sample.atPercent[1] : sample.wtPercent[1]],
         c: [normalizationMode === "at" ? sample.atPercent[2] : sample.wtPercent[2]],
-        text: [sample.label],
-        textposition: "top center",
-        textfont: {
-          size: 11,
-          color: "#1f1f1f",
-          family: "Times New Roman, Georgia, serif",
-        },
-        customdata: [[sample.label, sourceLabel, sample.snapshotTime]],
+        customdata: [[sample.label, sourceFile.trim() || "Imported Sample", sample.snapshotTime]],
         marker: {
-          size: sample.source === "current" ? 10 : 8,
-          color: sample.source === "current" ? "#111111" : "#505050",
-          symbol: sample.source === "current" ? "circle" : "square",
+          size: 9,
+          color: markerColor,
+          symbol: markerSymbol,
           opacity: 1,
           line: {
             width: 1,
@@ -192,12 +336,37 @@ export default function TernaryChartCard({
           },
         },
         hovertemplate:
-          `样本：%{customdata[0]}<br>来源：%{customdata[1]}<br>时间：%{customdata[2]}<br>${aSymbol}：%{a:.4f}% (${normalizationLabel})<br>${bSymbol}：%{b:.4f}% (${normalizationLabel})<br>${cSymbol}：%{c:.4f}% (${normalizationLabel})<extra></extra>`,
+          `样本：%{customdata[0]}<br>来源文件：%{customdata[1]}<br>时间：%{customdata[2]}<br>${aSymbol}：%{a:.4f}% (${normalizationLabel})<br>${bSymbol}：%{b:.4f}% (${normalizationLabel})<br>${cSymbol}：%{c:.4f}% (${normalizationLabel})<extra></extra>`,
       } as unknown as Data);
     }
 
     return traces;
-  }, [aSymbol, bSymbol, cSymbol, normalizationLabel, normalizationMode, regions, tieLines, visibleSamples]);
+  }, [aSymbol, bSymbol, cSymbol, normalizationLabel, normalizationMode, regions, sampleSymbolMap, sourceFileColorMap, tieLines, visibleSamples]);
+
+  const exportData = useMemo(() => {
+    return data.map((trace, index) => {
+      const record = trace as Record<string, unknown>;
+      const mode = typeof record.mode === "string" ? record.mode : "";
+
+      if (record.type !== "scatterternary" || mode !== "markers") {
+        return trace;
+      }
+
+      const customdataRaw = record.customdata;
+      const customdata = Array.isArray(customdataRaw) ? customdataRaw : [];
+      const firstRow = Array.isArray(customdata[0]) ? customdata[0] : [];
+
+      const label = typeof firstRow[0] === "string" ? firstRow[0] : `样本${index + 1}`;
+      const sourceFile = typeof firstRow[1] === "string" ? firstRow[1] : "Imported Sample";
+
+      return {
+        ...trace,
+        name: `${sourceFile} | ${label}`,
+        legendgroup: `export-sample-${index}`,
+        showlegend: true,
+      } as Data;
+    });
+  }, [data]);
 
   const layout = useMemo(
     () => ({
@@ -324,6 +493,39 @@ export default function TernaryChartCard({
     [aSymbol, bSymbol, cSymbol, chartTitle, conditionText, zoomWindow],
   );
 
+  const exportLegendEntryCount = visibleSamples.length + tieLines.length + regions.length;
+  const exportWidth = 2200;
+  const exportHeight = Math.max(1400, 760 + exportLegendEntryCount * 20);
+
+  const exportLayout = useMemo(
+    () => ({
+      ...layout,
+      margin: { l: 40, r: 640, t: 64, b: 50 },
+      legend: {
+        orientation: "v",
+        bgcolor: "rgba(245,245,245,0.98)",
+        bordercolor: "#808080",
+        borderwidth: 1,
+        x: 1.01,
+        y: 1,
+        xanchor: "left",
+        yanchor: "top",
+        font: {
+          size: 11,
+          color: "#1f1f1f",
+          family: "Times New Roman, Georgia, serif",
+        },
+      },
+      ternary: {
+        ...(layout.ternary ?? {}),
+        domain: { x: [0.02, 0.58], y: [0.05, 0.98] },
+      },
+      width: exportWidth,
+      height: exportHeight,
+    } as Partial<Layout>),
+    [exportHeight, exportWidth, layout],
+  );
+
   const config: Partial<Config> = {
     responsive: true,
     displaylogo: false,
@@ -331,16 +533,52 @@ export default function TernaryChartCard({
   };
 
   const exportImage = async (format: "png" | "svg") => {
-    if (!chartRef.current || typeof (plotlyRuntime as any).downloadImage !== "function") {
+    const runtime = plotlyRuntime as any;
+    if (typeof runtime.newPlot !== "function" || typeof runtime.toImage !== "function") {
+      if (chartRef.current && typeof runtime.downloadImage === "function") {
+        await runtime.downloadImage(chartRef.current, {
+          format,
+          filename: buildExportFileName(chartTitle, format),
+          width: 1600,
+          height: 1200,
+        });
+      }
       return;
     }
 
-    await (plotlyRuntime as any).downloadImage(chartRef.current, {
-      format,
-      filename: buildExportFileName(chartTitle, format),
-      width: 1600,
-      height: 1200,
-    });
+    const exportContainer = document.createElement("div");
+    exportContainer.style.position = "fixed";
+    exportContainer.style.left = "-10000px";
+    exportContainer.style.top = "0";
+    exportContainer.style.width = `${exportWidth}px`;
+    exportContainer.style.height = `${exportHeight}px`;
+    document.body.appendChild(exportContainer);
+
+    try {
+      await runtime.newPlot(exportContainer, exportData, exportLayout, {
+        ...config,
+        responsive: false,
+      });
+
+      const dataUrl = await runtime.toImage(exportContainer, {
+        format,
+        width: exportWidth,
+        height: exportHeight,
+        scale: 1,
+      });
+
+      const anchor = document.createElement("a");
+      anchor.href = dataUrl;
+      anchor.download = buildExportFileName(chartTitle, format);
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } finally {
+      if (typeof runtime.purge === "function") {
+        runtime.purge(exportContainer);
+      }
+      exportContainer.remove();
+    }
   };
 
   return (
@@ -400,6 +638,45 @@ export default function TernaryChartCard({
         <span>点数：{visibleSamples.length}</span>
         <span>模式：{normalizationLabel}</span>
       </div>
+
+      {expandedLegendGroups.length > 0 && (
+        <div className="mt-3 rounded-md border border-neutral-300 bg-neutral-50 p-2">
+          <div className="mb-2 flex items-center justify-between text-[11px] text-neutral-700">
+            <span>完整图例（文件 + 样本）</span>
+            <span>
+              文件 {expandedLegendGroups.length} / 样本 {visibleSamples.length}
+            </span>
+          </div>
+          <div className="max-h-44 overflow-y-auto pr-1">
+            <div className="grid gap-2">
+              {expandedLegendGroups.map((group) => (
+                <div key={group.sourceFileLabel} className="rounded border border-neutral-200 bg-white p-2">
+                  <div className="mb-1 flex items-center gap-2 text-xs text-neutral-800">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: group.color }}
+                    />
+                    <span className="font-semibold">{group.sourceFileLabel}</span>
+                    <span className="text-neutral-500">({group.samples.length})</span>
+                  </div>
+                  <div className="grid gap-1">
+                    {group.samples.map((sample) => (
+                      <div key={sample.id} className="flex items-center gap-2 text-[11px] text-neutral-700">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-sm border border-white"
+                          style={{ backgroundColor: group.color }}
+                        />
+                        <span className="font-mono text-neutral-500">{sample.symbol}</span>
+                        <span>{sample.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }

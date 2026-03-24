@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+﻿import { type ChangeEvent, useMemo, useState } from "react";
 import { ELEMENT_LIST, ELEMENTS } from "../data/elements";
 import TernaryChartCard, {
   type TernaryChartSample,
@@ -14,6 +14,7 @@ import {
   generateTernaryCombinations,
   massMapFromWeightPercent,
 } from "../lib/chemistry";
+import { parseTernaryWorkbook, type TernaryImportedSample } from "../lib/ternaryXlsxParser";
 import type { TernaryNormalizationMode, TernaryPoint } from "../types/chemistry";
 
 interface InputRow {
@@ -25,6 +26,7 @@ interface InputRow {
 interface SavedSample {
   id: string;
   name: string;
+  sourceFile: string;
   createdAt: string;
   symbols: string[];
   wtBySymbol: Record<string, number>;
@@ -43,8 +45,8 @@ const STRICT_COORDINATE_TOLERANCE = 1e-6;
 
 const INITIAL_ROWS: InputRow[] = [
   { id: "row-fe", symbol: "Fe", wtInput: "58" },
-  { id: "row-o", symbol: "O", wtInput: "30" },
-  { id: "row-si", symbol: "Si", wtInput: "12" },
+  { id: "row-c", symbol: "C", wtInput: "30" },
+  { id: "row-o", symbol: "O", wtInput: "12" },
 ];
 
 const DEFAULT_TIE_LINES_TEXT = `[
@@ -70,6 +72,50 @@ const DEFAULT_REGIONS_TEXT = `[
     "opacity": 0.45
   }
 ]`;
+
+const SOURCE_FILE_COLORS = [
+  "#1f77b4",
+  "#d62728",
+  "#2ca02c",
+  "#ff7f0e",
+  "#17becf",
+  "#8c564b",
+  "#e377c2",
+  "#7f7f7f",
+  "#bcbd22",
+  "#9467bd",
+  "#393b79",
+  "#637939",
+  "#8c6d31",
+  "#843c39",
+  "#7b4173",
+  "#3182bd",
+  "#31a354",
+  "#756bb1",
+  "#636363",
+  "#e41a1c",
+  "#377eb8",
+  "#4daf4a",
+  "#984ea3",
+  "#ff7f00",
+];
+
+function normalizeSourceFileKey(sourceFile: string): string {
+  const trimmed = sourceFile.trim();
+  if (!trimmed) {
+    return "imported sample";
+  }
+  return trimmed.toLowerCase();
+}
+
+function colorByIndex(index: number): string {
+  if (index < SOURCE_FILE_COLORS.length) {
+    return SOURCE_FILE_COLORS[index];
+  }
+
+  const hue = (index * 47) % 360;
+  return `hsl(${hue}, 62%, 46%)`;
+}
 
 function normalizeTripletTo100(values: [number, number, number]): [number, number, number] {
   const sum = values[0] + values[1] + values[2];
@@ -333,8 +379,16 @@ export default function TernaryPlotPage() {
   const [rows, setRows] = useState<InputRow[]>(INITIAL_ROWS);
   const [normalizationMode, setNormalizationMode] = useState<TernaryNormalizationMode>("at");
   const [samples, setSamples] = useState<SavedSample[]>([]);
+  const [importedSampleIds, setImportedSampleIds] = useState<string[]>([]);
   const [newSampleName, setNewSampleName] = useState("");
   const [message, setMessage] = useState("");
+  const [importFileName, setImportFileName] = useState("");
+  const [importWorkbookBuffer, setImportWorkbookBuffer] = useState<ArrayBuffer | null>(null);
+  const [availableImportSheets, setAvailableImportSheets] = useState<string[]>([]);
+  const [selectedImportSheet, setSelectedImportSheet] = useState("");
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importSummary, setImportSummary] = useState("");
 
   const [figureCondition, setFigureCondition] = useState("10 GPa");
   const [aMin, setAMin] = useState(0);
@@ -419,24 +473,7 @@ export default function TernaryPlotPage() {
     }
 
     for (const point of currentComputed.points) {
-      const coordinates = computePointCoordinates(
-        point,
-        currentComputed.massBySymbol,
-        currentComputed.molesBySymbol,
-      );
-
-      map[point.key] = [
-        {
-          id: "current",
-          label: "当前输入",
-          source: "current",
-          atPercent: coordinates.atPercent,
-          wtPercent: coordinates.wtPercent,
-          hasAtCoordinate: coordinates.hasAtCoordinate,
-          hasWtCoordinate: coordinates.hasWtCoordinate,
-          snapshotTime: "当前",
-        },
-      ];
+      map[point.key] = [];
 
       for (const sample of sampleComputed) {
         if (!sample.visible) {
@@ -457,7 +494,7 @@ export default function TernaryPlotPage() {
         map[point.key].push({
           id: sample.id,
           label: sample.name,
-          source: "history",
+          sourceFile: sample.sourceFile,
           atPercent: sampleCoordinate.atPercent,
           wtPercent: sampleCoordinate.wtPercent,
           hasAtCoordinate: sampleCoordinate.hasAtCoordinate,
@@ -476,6 +513,32 @@ export default function TernaryPlotPage() {
       : 0;
 
   const visibleSampleCount = samples.filter((sample) => sample.visible).length;
+
+  const sourceFileColorMap = useMemo(() => {
+    const uniqueEntries = new Map<string, string>();
+
+    for (const sample of samples) {
+      const label = sample.sourceFile.trim() || "Imported Sample";
+      const key = normalizeSourceFileKey(label);
+
+      if (!uniqueEntries.has(key)) {
+        uniqueEntries.set(key, label);
+      }
+    }
+
+    const keys = Array.from(uniqueEntries.keys()).sort((a, b) => {
+      const labelA = uniqueEntries.get(a) ?? a;
+      const labelB = uniqueEntries.get(b) ?? b;
+      return labelA.localeCompare(labelB);
+    });
+
+    const map: Record<string, string> = {};
+    keys.forEach((key, index) => {
+      map[key] = colorByIndex(index);
+    });
+
+    return map;
+  }, [samples]);
 
   const addRow = () => {
     setRows((previous) => [...previous, makeRow()]);
@@ -501,6 +564,7 @@ export default function TernaryPlotPage() {
     const sample: SavedSample = {
       id: `sample-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name,
+      sourceFile: "Manual Input",
       createdAt: new Date().toLocaleString("zh-CN", { hour12: false }),
       symbols: [...parsed.symbols],
       wtBySymbol: { ...parsed.wtBySymbol },
@@ -523,6 +587,87 @@ export default function TernaryPlotPage() {
     );
   };
 
+  const applyImportedSamples = (
+    fileName: string,
+    selectedSheet: string,
+    importedSamples: TernaryImportedSample[],
+  ) => {
+    const timestamp = new Date().toLocaleString("zh-CN", { hour12: false });
+    const createdSamples: SavedSample[] = importedSamples.map((sample, index) => {
+      return {
+        id: `import-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+        name: sample.name,
+        sourceFile: sample.sourceFile,
+        createdAt: timestamp,
+        symbols: [...sample.symbols],
+        wtBySymbol: { ...sample.wtBySymbol },
+        visible: true,
+      };
+    });
+
+    const previousImportedSet = new Set(importedSampleIds);
+    setSamples((previous) => {
+      const withoutPreviousImported = previous.filter((item) => !previousImportedSet.has(item.id));
+      return [...createdSamples, ...withoutPreviousImported];
+    });
+    setImportedSampleIds(createdSamples.map((sample) => sample.id));
+
+    if (createdSamples.length === 0) {
+      setImportSummary(`文件 ${fileName} 的工作表 ${selectedSheet} 中没有可用样本。`);
+      return;
+    }
+
+    setImportSummary(`已从 ${fileName} 的 ${selectedSheet} 导入 ${createdSamples.length} 个样本。`);
+  };
+
+  const parseAndImportWorkbook = (arrayBuffer: ArrayBuffer, fileName: string, sheetName?: string) => {
+    const result = parseTernaryWorkbook(arrayBuffer, { sheetName });
+    setAvailableImportSheets(result.availableSheets);
+    setSelectedImportSheet(result.selectedSheet);
+    setImportWarnings(result.warnings);
+    setImportErrors(result.errors);
+
+    if (result.errors.length > 0) {
+      setImportSummary(`文件 ${fileName} 导入失败，请检查错误信息。`);
+      return;
+    }
+
+    applyImportedSamples(fileName, result.selectedSheet, result.samples);
+  };
+
+  const handleWorkbookChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      setImportFileName(file.name);
+      setImportWorkbookBuffer(arrayBuffer);
+      parseAndImportWorkbook(arrayBuffer, file.name, "Retained");
+    } catch (error) {
+      setImportErrors([
+        error instanceof Error ? error.message : "读取文件失败，请重试。",
+      ]);
+      setImportWarnings([]);
+      setImportSummary("文件读取失败。");
+      setAvailableImportSheets([]);
+      setSelectedImportSheet("");
+    }
+  };
+
+  const handleSheetChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const nextSheet = event.target.value;
+    setSelectedImportSheet(nextSheet);
+
+    if (!importWorkbookBuffer || !importFileName || !nextSheet) {
+      return;
+    }
+
+    parseAndImportWorkbook(importWorkbookBuffer, importFileName, nextSheet);
+  };
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[1600px] flex-col gap-6 bg-gray-100 px-4 py-6 md:px-6 lg:px-8">
       <header className="rounded-lg border border-neutral-300 bg-gray-50 p-6 shadow-sm">
@@ -533,6 +678,65 @@ export default function TernaryPlotPage() {
           当前风格为柔和灰白背景，网格步长固定为 20%。
         </p>
       </header>
+
+      <section className="rounded-lg border border-neutral-300 bg-gray-50 p-4 md:p-5">
+        <h2 className="text-lg font-medium text-neutral-900">从 XLSX 导入样本</h2>
+        <p className="mt-1 text-sm text-neutral-700">
+          兼容 EPMA 清洗筛选导出的工作簿。默认读取 Retained，可切换工作表重载样本。
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <input
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={handleWorkbookChange}
+            className="block w-full max-w-[420px] rounded-md border border-neutral-300 bg-gray-50 px-3 py-2 text-sm text-neutral-900"
+          />
+
+          {availableImportSheets.length > 0 && (
+            <label className="text-xs text-neutral-700">
+              工作表
+              <select
+                value={selectedImportSheet}
+                onChange={handleSheetChange}
+                className="ml-2 rounded-md border border-neutral-300 bg-gray-50 px-2 py-1.5 text-xs text-neutral-900 outline-none focus:border-neutral-500"
+              >
+                {availableImportSheets.map((sheetName) => (
+                  <option key={sheetName} value={sheetName}>
+                    {sheetName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+
+        {importFileName && (
+          <p className="mt-2 text-xs text-neutral-600">当前文件：{importFileName}</p>
+        )}
+
+        {importSummary && (
+          <p className="mt-2 rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-800">
+            {importSummary}
+          </p>
+        )}
+
+        {importErrors.length > 0 && (
+          <div className="mt-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+            {importErrors.map((error) => (
+              <p key={error}>- {error}</p>
+            ))}
+          </div>
+        )}
+
+        {importWarnings.length > 0 && (
+          <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {importWarnings.map((warning) => (
+              <p key={warning}>- {warning}</p>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="rounded-lg border border-neutral-300 bg-gray-50 p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -923,6 +1127,7 @@ export default function TernaryPlotPage() {
                 point={point}
                 normalizationMode={normalizationMode}
                 samples={ternarySamplesByKey[point.key] ?? []}
+                sourceFileColorMap={sourceFileColorMap}
                 tieLines={activeTieLines}
                 regions={activeRegions}
                 conditionText={figureCondition.trim() || "10 GPa"}
